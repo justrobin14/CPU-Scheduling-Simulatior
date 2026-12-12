@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f2">
+  <title>Tick / CPU Scheduling Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3f5f2;
+      --surface: #ffffff;
+      --ink: #172126;
+      --muted: #647177;
+      --line: #dce2df;
+      --blue: #2463eb;
+      --blue-soft: #eaf0ff;
+      --coral: #e45b43;
+      --teal: #158b79;
+      --gold: #c38a18;
+      --shadow: 0 14px 36px rgb(23 33 38 / 6%);
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      margin: 0;
+      background-color: var(--paper);
+      background-image: linear-gradient(rgb(23 33 38 / 2.5%) 1px, transparent 1px), linear-gradient(90deg, rgb(23 33 38 / 2.5%) 1px, transparent 1px);
+      background-size: 32px 32px;
+      color: var(--ink);
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .shell { max-width: 1440px; margin: 0 auto; padding: 28px clamp(18px, 4vw, 56px) 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 13px; font-weight: 750; letter-spacing: .04em; }
+    .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 8px; background: var(--ink); color: white; font-family: Georgia, serif; font-size: 20px; line-height: 1; }
+    .top-note { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px rgb(21 139 121 / 12%); }
+    .intro { display: flex; align-items: end; justify-content: space-between; gap: 30px; padding: 35px 0 26px; animation: appear .5s ease both; }
+    .eyebrow { margin: 0 0 10px; color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(35px, 5vw, 56px); font-weight: 500; letter-spacing: -.035em; line-height: 1; }
+    .intro-copy { max-width: 340px; margin: 0 0 2px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .workspace { display: grid; grid-template-columns: minmax(330px, .82fr) minmax(0, 1.65fr); align-items: start; gap: 20px; }
+    .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); box-shadow: var(--shadow); animation: appear .55s ease both; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
+    .panel-title { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 13px; font-weight: 750; }
+    .step { display: inline-grid; width: 22px; height: 22px; place-items: center; border-radius: 6px; background: var(--blue-soft); color: var(--blue); font-size: 10px; font-weight: 800; }
+    .subtle { color: var(--muted); font-size: 11px; }
+    .algorithm-wrap { padding: 17px 19px 10px; }
+    .field-label { display: block; margin-bottom: 9px; color: var(--muted); font-size: 11px; font-weight: 650; }
+    .algorithm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 7px; background: #f5f7f6; }
+    .algorithm-tab { min-height: 35px; padding: 7px 4px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; font-weight: 700; transition: background .16s ease, color .16s ease, transform .16s ease; }
+    .algorithm-tab:hover { color: var(--ink); }
+    .algorithm-tab[aria-pressed="true"] { background: var(--ink); color: white; box-shadow: 0 2px 6px rgb(23 33 38 / 15%); }
+    .policy-note { min-height: 32px; margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .table-wrap { padding: 4px 19px 0; }
+    .process-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .process-table th { padding: 9px 5px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; font-weight: 700; text-align: left; }
+    .process-table th:first-child, .process-table td:first-child { width: 31%; padding-left: 0; }
+    .process-table th:last-child, .process-table td:last-child { width: 36px; text-align: right; }
+    .process-table td { padding: 7px 5px; border-bottom: 1px solid #edf0ee; }
+    .process-id { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 750; white-space: nowrap; }
+    .process-swatch { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 2px; }
+    .cell-input { width: 100%; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 5px; outline: 0; background: #f6f8f7; color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; transition: border-color .15s, background .15s; }
+    .cell-input:hover { background: #eff3f1; }
+    .cell-input:focus { border-color: var(--blue); background: white; box-shadow: 0 0 0 2px rgb(36 99 235 / 12%); }
+    .remove-button { display: inline-grid; width: 27px; height: 27px; place-items: center; border: 0; border-radius: 5px; background: transparent; color: #8b969a; cursor: pointer; font-size: 17px; }
+    .remove-button:hover { background: #fff0ed; color: var(--coral); }
+    .table-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 19px 15px; }
+    .text-button { display: inline-flex; align-items: center; gap: 7px; padding: 5px 0; border: 0; background: transparent; color: var(--blue); cursor: pointer; font-size: 11px; font-weight: 750; }
+    .text-button:hover { color: #174bbd; }
+    .quantum-field { display: none; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+    .quantum-field.visible { display: flex; }
+    .quantum-input { width: 54px; height: 30px; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; background: white; color: var(--ink); font-size: 12px; }
+    .run-row { padding: 0 19px 19px; }
+    .run-button { display: flex; width: 100%; align-items: center; justify-content: center; gap: 9px; min-height: 43px; border: 0; border-radius: 6px; background: var(--blue); color: white; cursor: pointer; font-size: 12px; font-weight: 750; transition: background .15s, transform .15s; }
+    .run-button:hover { transform: translateY(-1px); background: #174fc9; }
+    .run-button:active { transform: translateY(0); }
+    .play-icon { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid currentColor; }
+    .results { display: grid; gap: 20px; animation: appear .6s .08s ease both; }
+    .chart-panel { min-width: 0; }
+    .chart-heading { display: flex; align-items: center; gap: 10px; }
+    .policy-chip { padding: 5px 8px; border-radius: 4px; background: var(--blue-soft); color: var(--blue); font-size: 10px; font-weight: 800; }
+    .chart-body { padding: 20px 20px 17px; }
+    .chart-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; color: var(--muted); font-size: 11px; }
+    .chart-meta strong { color: var(--ink); font-weight: 700; }
+    .gantt-scroll { overflow-x: auto; padding-bottom: 4px; scrollbar-color: #bdc8c3 transparent; scrollbar-width: thin; }
+    .gantt { display: grid; min-width: max-content; grid-auto-flow: column; grid-auto-columns: minmax(42px, 1fr); grid-template-rows: 52px 21px; row-gap: 8px; }
+    .gantt-segment { position: relative; display: flex; align-items: center; justify-content: center; min-width: 42px; margin-right: 3px; border-radius: 5px; color: white; font-size: 11px; font-weight: 800; animation: grow-in .35s ease both; }
+    .gantt-segment .segment-time { position: absolute; right: 6px; bottom: 5px; font-size: 9px; font-weight: 650; opacity: .8; }
+    .gantt-segment.idle { border: 1px dashed #aeb8b4; background: repeating-linear-gradient(135deg, #f1f3f2 0 6px, #e7ebe9 6px 12px); color: #647177; }
+    .tick { align-self: start; color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
+    .tick.end { justify-self: end; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 13px; margin-top: 14px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; }
+    .legend-square { width: 7px; height: 7px; border-radius: 2px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+    .summary-item { min-height: 78px; padding: 15px 18px; border-right: 1px solid var(--line); }
+    .summary-item:last-child { border-right: 0; }
+    .summary-label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 10px; font-weight: 650; }
+    .summary-value { font-family: Georgia, "Times New Roman", serif; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .metric-wrap { overflow-x: auto; }
+    .metric-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .metric-table th { padding: 11px 16px; background: #f8f9f8; color: var(--muted); font-size: 10px; font-weight: 700; white-space: nowrap; }
+    .metric-table td { padding: 12px 16px; border-top: 1px solid #edf0ee; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .metric-table tr:first-child td { border-top: 0; }
+    .metric-table td:not(:first-child) { color: #3d4a4f; }
+    .metric-table .wait-cell { color: var(--blue); font-weight: 750; }
+    .metric-table tfoot td { border-top: 1px solid var(--line); background: #f8f9f8; font-weight: 750; }
+    .empty-state { padding: 34px 20px; color: var(--muted); font-size: 12px; text-align: center; }
+    .footer-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 20px; color: var(--muted); font-size: 10px; }
+    .footer-note span:last-child { font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    @keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes grow-in { from { opacity: .5; transform: scaleY(.88); } to { opacity: 1; transform: scaleY(1); } }
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; }
+      .intro { align-items: start; flex-direction: column; gap: 14px; }
+      .intro-copy { max-width: 520px; }
+    }
+    @media (max-width: 500px) {
+      .shell { padding: 17px 13px 30px; }
+      .topbar { padding-bottom: 15px; }
+      .intro { padding: 27px 0 20px; }
+      .intro-copy { font-size: 13px; }
+      .panel-head, .algorithm-wrap { padding-right: 14px; padding-left: 14px; }
+      .table-wrap { padding-right: 12px; padding-left: 12px; }
+      .table-actions { padding-right: 14px; padding-left: 14px; }
+      .run-row { padding-right: 14px; padding-left: 14px; }
+      .chart-body { padding: 16px 13px 14px; }
+      .summary-item { min-height: 69px; padding: 13px 10px; }
+      .summary-value { font-size: 21px; }
+      .metric-table th, .metric-table td { padding-right: 11px; padding-left: 11px; }
+      .top-note { font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">t</span><span>TICK <span style="color: var(--muted); font-weight: 500;">/ CPU LAB</span></span></div>
+      <div class="top-note"><span class="live-dot" aria-hidden="true"></span> Scheduling simulator <span aria-hidden="true">·</span> v1.0</div>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Operating systems · process scheduling</p>
+        <h1 id="page-title">Make time visible.</h1>
+      </div>
+      <p class="intro-copy">Compare scheduling policies by changing the workload. Watch each process claim its place on the CPU timeline.</p>
+    </section>
+
+    <div class="workspace">
+      <section class="panel setup-panel" aria-labelledby="setup-title">
+        <div class="panel-head">
+          <h2 class="panel-title" id="setup-title"><span class="step">01</span> Workload &amp; policy</h2>
+          <span class="subtle" id="process-count">4 processes</span>
+        </div>
+        <div class="algorithm-wrap">
+          <span class="field-label" id="algorithm-label">Scheduling algorithm</span>
+          <div class="algorithm-tabs" role="group" aria-labelledby="algorithm-label">
+            <button class="algorithm-tab" type="button" data-algorithm="fcfs" aria-pressed="true">FCFS</button>
+            <button class="algorithm-tab" type="button" data-algorithm="sjf" aria-pressed="false">SJF</button>
+            <button class="algorithm-tab" type="button" data-algorithm="priority" aria-pressed="false">Priority</button>
+            <button class="algorithm-tab" type="button" data-algorithm="rr" aria-pressed="false">Round Robin</button>
+          </div>
+          <p class="policy-note" id="policy-note">First come, first served. Non-preemptive; ties follow input order.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="process-table">
+            <caption class="sr-only">Editable process arrival, burst, and priority values</caption>
+            <thead><tr><th scope="col">Process</th><th scope="col">Arrival</th><th scope="col">Burst</th><th scope="col" class="priority-heading">Priority</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+            <tbody id="process-rows"></tbody>
+          </table>
+        </div>
+        <div class="table-actions">
+          <button class="text-button" id="add-process" type="button"><span aria-hidden="true">+</span> Add process</button>
+          <label class="quantum-field" id="quantum-field">Quantum <input class="quantum-input" id="quantum" type="number" min="1" step="1" value="2" aria-label="Round Robin time quantum"></label>
+        </div>
+        <div class="run-row">
+          <button class="run-button" id="run-simulation" type="button"><span class="play-icon" aria-hidden="true"></span> Run simulation</button>
+        </div>
+      </section>
+
+      <div class="results" aria-live="polite" aria-atomic="false">
+        <section class="panel chart-panel" aria-labelledby="chart-title">
+          <div class="panel-head">
+            <div class="chart-heading"><h2 class="panel-title" id="chart-title"><span class="step">02</span> CPU timeline</h2><span class="policy-chip" id="active-policy">FCFS</span></div>
+            <span class="subtle" id="total-time">0 time units</span>
+          </div>
+          <div class="chart-body">
+            <div class="chart-meta"><span><strong>Gantt chart</strong> <span aria-hidden="true">·</span> execution order</span><span id="chart-quantum"></span></div>
+            <div class="gantt-scroll"><div class="gantt" id="gantt" role="img" aria-label="CPU execution timeline"></div></div>
+            <div class="chart-legend" id="chart-legend" aria-label="Process colors"></div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="metrics-title">
+          <div class="panel-head">
+            <h2 class="panel-title" id="metrics-title"><span class="step">03</span> Process metrics</h2>
+            <span class="subtle">time units</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-item"><span class="summary-label">Average waiting</span><strong class="summary-value" id="avg-wait">0.00</strong></div>
+            <div class="summary-item"><span class="summary-label">Average turnaround</span><strong class="summary-value" id="avg-turnaround">0.00</strong></div>
+            <div class="summary-item"><span class="summary-label">CPU utilization</span><strong class="summary-value" id="utilization">0%</strong></div>
+          </div>
+          <div class="metric-wrap">
+            <table class="metric-table">
+              <caption class="sr-only">Per-process scheduling metrics</caption>
+              <thead><tr><th scope="col">Process</th><th scope="col">Arrival</th><th scope="col">Burst</th><th scope="col">Completion</th><th scope="col">Waiting</th><th scope="col">Turnaround</th></tr></thead>
+              <tbody id="metric-rows"></tbody>
+              <tfoot id="metric-footer"></tfoot>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+    <footer class="footer-note"><span>Priority 1 is highest · SJF and Priority are non-preemptive</span><span>WAIT = TURNAROUND − BURST</span></footer>
+  </main>
+
+  <script>
+    const palette = ['#2463eb', '#e45b43', '#158b79', '#c38a18', '#7954b8', '#277c9c', '#ce4d84', '#64753a'];
+    const algorithmNames = { fcfs: 'FCFS', sjf: 'SJF', priority: 'Priority', rr: 'Round Robin' };
+    const policyNotes = {
+      fcfs: 'First come, first served. Non-preemptive; ties follow input order.',
+      sjf: 'Shortest available burst runs next. Non-preemptive; ties follow arrival, then input order.',
+      priority: 'Lowest priority number runs first. Non-preemptive; ties follow arrival, then input order.',
+      rr: 'Each ready process gets one time quantum before moving to the back of the queue.'
+    };
+    let processes = [
+      { id: 'P1', arrival: 0, burst: 7, priority: 2 },
+      { id: 'P2', arrival: 2, burst: 4, priority: 1 },
+      { id: 'P3', arrival: 4, burst: 1, priority: 3 },
+      { id: 'P4', arrival: 5, burst: 4, priority: 2 }
+    ];
+    let nextProcessId = 5;
+    let selectedAlgorithm = 'fcfs';
+
+    const processRows = document.getElementById('process-rows');
+    const metricRows = document.getElementById('metric-rows');
+    const gantt = document.getElementById('gantt');
+
+    function colorFor(index) { return palette[index % palette.length]; }
+
+    function renderProcessInputs() {
+      processRows.innerHTML = processes.map((process, index) => `
+        <tr>
+          <td><span class="process-id"><span class="process-swatch" style="background:${colorFor(index)}"></span>${process.id}</span></td>
+          <td><label class="sr-only" for="arrival-${process.id}">${process.id} arrival time</label><input class="cell-input" id="arrival-${process.id}" data-id="${process.id}" data-field="arrival" type="number" min="0" step="1" value="${process.arrival}"></td>
+          <td><label class="sr-only" for="burst-${process.id}">${process.id} burst time</label><input class="cell-input" id="burst-${process.id}" data-id="${process.id}" data-field="burst" type="number" min="1" step="1" value="${process.burst}"></td>
+          <td><label class="sr-only" for="priority-${process.id}">${process.id} priority</label><input class="cell-input" id="priority-${process.id}" data-id="${process.id}" data-field="priority" type="number" min="1" step="1" value="${process.priority}"></td>
+          <td><button class="remove-button" type="button" data-remove="${process.id}" aria-label="Remove ${process.id}" title="Remove ${process.id}">&times;</button></td>
+        </tr>`).join('');
+      document.getElementById('process-count').textContent = `${processes.length} ${processes.length === 1 ? 'process' : 'processes'}`;
+    }
+
+    function sortByArrival(items) {
+      return [...items].sort((a, b) => a.arrival - b.arrival || a.order - b.order);
+    }
+
+    function scheduleNonPreemptive(items, algorithm) {
+      const remaining = items.map((process, order) => ({ ...process, order, remaining: process.burst }));
+      const segments = [];
+      const completion = {};
+      let time = 0;
+
+      while (remaining.length) {
+        const ready = remaining.filter(process => process.arrival <= time);
+        if (!ready.length) {
+          const nextArrival = Math.min(...remaining.map(process => process.arrival));
+          segments.push({ id: null, start: time, end: nextArrival });
+          time = nextArrival;
+          continue;
+        }
+
+        ready.sort((a, b) => {
+          if (algorithm === 'sjf') return a.burst - b.burst || a.arrival - b.arrival || a.order - b.order;
+          if (algorithm === 'priority') return a.priority - b.priority || a.arrival - b.arrival || a.order - b.order;
+          return a.arrival - b.arrival || a.order - b.order;
+        });
+        const process = ready[0];
+        const start = time;
+        time += process.burst;
+        segments.push({ id: process.id, start, end: time });
+        completion[process.id] = time;
+        remaining.splice(remaining.findIndex(candidate => candidate.id === process.id), 1);
+      }
+      return { segments, completion };
+    }
+
+    function scheduleRoundRobin(items, quantum) {
+      const arrivals = sortByArrival(items.map((process, order) => ({ ...process, order, remaining: process.burst })));
+      const segments = [];
+      const completion = {};
+      const queue = [];
+      let time = 0;
+      let nextArrival = 0;
+
+      while (nextArrival < arrivals.length || queue.length) {
+        while (nextArrival < arrivals.length && arrivals[nextArrival].arrival <= time) queue.push(arrivals[nextArrival++]);
+        if (!queue.length) {
+          const nextTime = arrivals[nextArrival].arrival;
+          segments.push({ id: null, start: time, end: nextTime });
+          time = nextTime;
+          continue;
+        }
+
+        const process = queue.shift();
+        const duration = Math.min(quantum, process.remaining);
+        const start = time;
+        time += duration;
+        process.remaining -= duration;
+        segments.push({ id: process.id, start, end: time });
+        while (nextArrival < arrivals.length && arrivals[nextArrival].arrival <= time) queue.push(arrivals[nextArrival++]);
+        if (process.remaining > 0) queue.push(process);
+        else completion[process.id] = time;
+      }
+      return { segments, completion };
+    }
+
+    function calculate() {
+      if (!processes.length) return { error: 'Add at least one process to run the simulation.' };
+      const checked = processes.map(process => ({ ...process }));
+      for (const process of checked) {
+        if (!Number.isInteger(process.arrival) || process.arrival < 0) return { error: `${process.id}: arrival must be a whole number greater than or equal to 0.` };
+        if (!Number.isInteger(process.burst) || process.burst < 1) return { error: `${process.id}: burst must be a whole number greater than 0.` };
+        if (!Number.isInteger(process.priority) || process.priority < 1) return { error: `${process.id}: priority must be a whole number greater than 0.` };
+      }
+      const quantum = Number(document.getElementById('quantum').value);
+      if (selectedAlgorithm === 'rr' && (!Number.isInteger(quantum) || quantum < 1)) return { error: 'Round Robin quantum must be a whole number greater than 0.' };
+
+      const result = selectedAlgorithm === 'rr'
+        ? scheduleRoundRobin(checked, quantum)
+        : scheduleNonPreemptive(checked, selectedAlgorithm);
+      const rows = checked.map((process, index) => {
+        const turnaround = result.completion[process.id] - process.arrival;
+        return { ...process, index, completion: result.completion[process.id], turnaround, waiting: turnaround - process.burst };
+      });
+      const totalTime = result.segments.length ? result.segments[result.segments.length - 1].end : 0;
+      const busyTime = checked.reduce((sum, process) => sum + process.burst, 0);
+      return { ...result, rows, totalTime, busyTime, quantum };
+    }
+
+    function renderChart(result) {
+      document.getElementById('active-policy').textContent = algorithmNames[selectedAlgorithm];
+      document.getElementById('total-time').textContent = `${result.totalTime} ${result.totalTime === 1 ? 'time unit' : 'time units'}`;
+      document.getElementById('chart-quantum').textContent = selectedAlgorithm === 'rr' ? `Quantum ${result.quantum}` : '';
+      gantt.style.gridTemplateColumns = `repeat(${Math.max(result.totalTime, 1)}, minmax(42px, 1fr))`;
+      gantt.style.gridTemplateRows = '52px 21px';
+      gantt.setAttribute('aria-label', `${algorithmNames[selectedAlgorithm]} Gantt chart from time 0 to ${result.totalTime}`);
+      const segmentMarkup = result.segments.map((segment, index) => {
+        const processIndex = processes.findIndex(process => process.id === segment.id);
+        const process = processes[processIndex];
+        const color = process ? colorFor(processIndex) : undefined;
+        const label = process ? process.id : 'Idle';
+        const duration = segment.end - segment.start;
+        return `<div class="gantt-segment${process ? '' : ' idle'}" style="grid-column:${segment.start + 1} / span ${duration};grid-row:1;${color ? `background:${color};` : ''}animation-delay:${Math.min(index * 35, 280)}ms" title="${label}: ${segment.start} to ${segment.end}"><span>${label}</span><span class="segment-time">${segment.start}–${segment.end}</span></div>`;
+      }).join('');
+      const ticks = Array.from({ length: result.totalTime }, (_, index) => `<span class="tick" style="grid-column:${index + 1};grid-row:2">${index}</span>`).join('');
+      const endTick = result.totalTime ? `<span class="tick end" style="grid-column:${result.totalTime};grid-row:2">${result.totalTime}</span>` : '<span class="tick" style="grid-column:1;grid-row:2">0</span>';
+      gantt.innerHTML = segmentMarkup + ticks + endTick;
+      document.getElementById('chart-legend').innerHTML = processes.map((process, index) => `<span class="legend-item"><span class="legend-square" style="background:${colorFor(index)}"></span>${process.id}</span>`).join('') + (result.segments.some(segment => !segment.id) ? '<span class="legend-item"><span class="legend-square" style="background: repeating-linear-gradient(135deg,#d9dfdc 0 3px,#f1f3f2 3px 6px)"></span>Idle</span>' : '');
+    }
+
+    function renderMetrics(result) {
+      metricRows.innerHTML = result.rows.map(row => `<tr><td><span class="process-id"><span class="process-swatch" style="background:${colorFor(row.index)}"></span>${row.id}</span></td><td>${row.arrival}</td><td>${row.burst}</td><td>${row.completion}</td><td class="wait-cell">${row.waiting}</td><td>${row.turnaround}</td></tr>`).join('');
+      const average = key => result.rows.reduce((sum, row) => sum + row[key], 0) / result.rows.length;
+      document.getElementById('avg-wait').textContent = average('waiting').toFixed(2);
+      document.getElementById('avg-turnaround').textContent = average('turnaround').toFixed(2);
+      document.getElementById('utilization').textContent = `${result.totalTime ? (result.busyTime / result.totalTime * 100).toFixed(1) : '0.0'}%`;
+      document.getElementById('metric-footer').innerHTML = `<tr><td colspan="4">Average</td><td class="wait-cell">${average('waiting').toFixed(2)}</td><td>${average('turnaround').toFixed(2)}</td></tr>`;
+    }
+
+    function showError(message) {
+      document.getElementById('total-time').textContent = 'Check inputs';
+      document.getElementById('gantt').innerHTML = `<div class="empty-state" style="grid-column:1/-1;grid-row:1/3">${message}</div>`;
+      document.getElementById('avg-wait').textContent = '—';
+      document.getElementById('avg-turnaround').textContent = '—';
+      document.getElementById('utilization').textContent = '—';
+      metricRows.innerHTML = '';
+      document.getElementById('metric-footer').innerHTML = '';
+    }
+
+    function runSimulation() {
+      const result = calculate();
+      if (result.error) return showError(result.error);
+      renderChart(result);
+      renderMetrics(result);
+    }
+
+    document.querySelectorAll('.algorithm-tab').forEach(button => {
+      button.addEventListener('click', () => {
+        selectedAlgorithm = button.dataset.algorithm;
+        document.querySelectorAll('.algorithm-tab').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
+        document.getElementById('policy-note').textContent = policyNotes[selectedAlgorithm];
+        document.getElementById('quantum-field').classList.toggle('visible', selectedAlgorithm === 'rr');
+        document.querySelector('.priority-heading').textContent = 'Priority';
+        runSimulation();
+      });
+    });
+
+    processRows.addEventListener('change', event => {
+      const input = event.target;
+      if (!input.matches('.cell-input')) return;
+      const process = processes.find(item => item.id === input.dataset.id);
+      process[input.dataset.field] = input.value === '' ? NaN : Number(input.value);
+      runSimulation();
+    });
+
+    processRows.addEventListener('click', event => {
+      const button = event.target.closest('[data-remove]');
+      if (!button) return;
+      processes = processes.filter(process => process.id !== button.dataset.remove);
+      renderProcessInputs();
+      runSimulation();
+    });
+
+    document.getElementById('add-process').addEventListener('click', () => {
+      processes.push({ id: `P${nextProcessId++}`, arrival: 0, burst: 3, priority: 1 });
+      renderProcessInputs();
+      runSimulation();
+      processRows.querySelector('tr:last-child input')?.focus();
+    });
+
+    document.getElementById('quantum').addEventListener('change', runSimulation);
+    document.getElementById('run-simulation').addEventListener('click', runSimulation);
+
+    renderProcessInputs();
+    runSimulation();
+  </script>
+</body>
+</html>
